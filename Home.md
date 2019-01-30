@@ -19,7 +19,6 @@ public void ConfigureServices(IServiceCollection services)
         eventBusOption.EnableRetryOnFailure(true, 5000, TimeSpan.FromSeconds(30));
         eventBusOption.RetryOnFailure(TimeSpan.FromMilliseconds(100));
         eventBusOption.AddLogging(LogLevel.Warning);
-(int)_persistentConnection.Configuration.ConsumerFailRetryInterval.TotalMilliseconds
     });
     services.AddButterfly(butterfly =>
     {
