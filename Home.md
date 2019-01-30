@@ -96,9 +96,13 @@ public class MessageBodyHandle : IEventHandler<MessageBody>
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    public Task Handle(MessageBody message)
+    public Task Handle(MessageBody message, EventHandlerArgs args)
     {
         _logger.Information(message.Serialize());
+        _logger.Information(args.Original);
+        _logger.Information(args.Redelivered);
+        _logger.Information(args.Exchange);
+        _logger.Information(args.RoutingKey);
         return Task.CompletedTask;
     }
 }
