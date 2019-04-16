@@ -13,7 +13,7 @@ public void ConfigureServices(IServiceCollection services)
 {
     string assemblyName = typeof(Startup).GetTypeInfo().Assembly.GetName().Name;
     services.AddMvc().SetCompatibilityVersion(CompatibilityVersion.Version_2_1);
-    services.AddRabbitMQEventBus("amqp://guest:guest@192.168.0.252:5672/", eventBusOptionAction: eventBusOption =>
+    services.AddRabbitMQEventBus(()=>"amqp://guest:guest@192.168.0.252:5672/", eventBusOptionAction: eventBusOption =>
     {
         eventBusOption.ClientProvidedAssembly(assemblyName);
         eventBusOption.EnableRetryOnFailure(true, 5000, TimeSpan.FromSeconds(30));
@@ -81,6 +81,8 @@ public class EventBusController : ControllerBase
 #### 4. 订阅消息
 ~~~ csharp
 [EventBus(Exchange = "RabbitMQ.EventBus.Simple", RoutingKey = "rabbitmq.eventbus.test")]
+[EventBus(Exchange = "RabbitMQ.EventBus.Simple", RoutingKey = "rabbitmq.eventbus.test1")]
+[EventBus(Exchange = "RabbitMQ.EventBus.Simple", RoutingKey = "rabbitmq.eventbus.test2")]
 public class MessageBody : IEvent
 {
     public string Body { get; set; }
@@ -95,9 +97,9 @@ public class MessageBodyHandle : IEventHandler<MessageBody>
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    public Task Handle(MessageBody message, EventHandlerArgs args)
+    public Task Handle(EventHandlerArgs<MessageBody1> args)
     {
-        _logger.Information(message.Serialize());
+        _logger.Information(args.Event.Body);
         _logger.Information(args.Original);
         _logger.Information(args.Redelivered);
         _logger.Information(args.Exchange);
