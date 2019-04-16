@@ -88,13 +88,18 @@ public class MessageBody : IEvent
     public string Body { get; set; }
     public DateTimeOffset Time { get; set; }
 }
-public class MessageBodyHandle : IEventHandler<MessageBody>
+public class MessageBodyHandle : IEventHandler<MessageBody>, IDisposable
 {
     private readonly ILogger<MessageBodyHandle> _logger;
 
     public MessageBodyHandle(ILogger<MessageBodyHandle> logger)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+
+    public void Dispose()
+    {
+        Console.WriteLine("释放");
     }
 
     public Task Handle(EventHandlerArgs<MessageBody1> args)
