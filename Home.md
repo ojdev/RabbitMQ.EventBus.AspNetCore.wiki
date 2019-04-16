@@ -99,11 +99,12 @@ public class MessageBodyHandle : IEventHandler<MessageBody>
 
     public Task Handle(EventHandlerArgs<MessageBody1> args)
     {
-        _logger.Information(args.Event.Body);
         _logger.Information(args.Original);
         _logger.Information(args.Redelivered);
         _logger.Information(args.Exchange);
         _logger.Information(args.RoutingKey);
+
+        _logger.Information(args.Event.Body);
         return Task.CompletedTask;
     }
 }
