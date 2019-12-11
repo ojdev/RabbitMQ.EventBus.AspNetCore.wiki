@@ -19,6 +19,12 @@ public void ConfigureServices(IServiceCollection services)
         eventBusOption.EnableRetryOnFailure(true, 5000, TimeSpan.FromSeconds(30));
         eventBusOption.RetryOnFailure(TimeSpan.FromMilliseconds(100));
         eventBusOption.AddLogging(LogLevel.Warning);
+        eventBusOption.MessageTTL(2000);
+        eventBusOption.DeadLetterExchangeConfig(config =>
+        {
+            config.Enabled = true;
+            config.ExchangeNameSuffix = "-test";
+        });
     });
     services.AddButterfly(butterfly =>
     {
