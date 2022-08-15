@@ -5,7 +5,173 @@
 [![NuGet](https://img.shields.io/nuget/dt/RabbitMQ.EventBus.AspNetCore.svg?style=popout)](https://www.nuget.org/packages/RabbitMQ.EventBus.AspNetCore)
 [![GitHub license](https://img.shields.io/github/license/ojdev/RabbitMQ.EventBus.AspNetCore.svg)](https://github.com/ojdev/RabbitMQ.EventBus.AspNetCore/blob/master/LICENSE)
 
-### 使用说明
+
+### 使用说明(>=6.0.0)
+
+#### 1. 注册
+~~~ csharp
+public void ConfigureServices(IServiceCollection services)
+{
+    string assemblyName = typeof(Startup).GetTypeInfo().Assembly.GetName().Name;
+    services.AddMvc().SetCompatibilityVersion(CompatibilityVersion.Version_2_1);
+    services.AddRabbitMQEventBus("localhost", 5672, "guest", "guest", "", eventBusOptionAction: eventBusOption =>
+    {
+        eventBusOption.ClientProvidedAssembly(assemblyName);
+        eventBusOption.EnableRetryOnFailure(true, 5000, TimeSpan.FromSeconds(30));
+        eventBusOption.RetryOnFailure(TimeSpan.FromSeconds(1));
+        eventBusOption.MessageTTL(2000);
+        eventBusOption.SetBasicQos(10);
+        eventBusOption.DeadLetterExchangeConfig(config =>
+        {
+            config.Enabled = false;
+            config.ExchangeNameSuffix = "-test";
+        });
+    });
+
+    //or
+    //
+    //services.AddRabbitMQEventBus(() => "amqp://guest:guest@localhost:5672/", eventBusOptionAction: eventBusOption =>
+    //{
+    //    eventBusOption.ClientProvidedAssembly(assemblyName);
+    //    eventBusOption.EnableRetryOnFailure(true, 5000, TimeSpan.FromSeconds(30));
+    //    eventBusOption.RetryOnFailure(TimeSpan.FromSeconds(1));
+    //    eventBusOption.MessageTTL(2000);
+    //    eventBusOption.SetBasicQos(10);
+    //    eventBusOption.DeadLetterExchangeConfig(config =>
+    //    {
+    //        config.Enabled = false;
+    //        config.ExchangeNameSuffix = "-test";
+    //    });
+    //});
+}
+~~~
+#### 2. 发消息
+##### 2.1 直接发送消息
+~~~ csharp
+[Route("api/[controller]")]
+[ApiController]
+public class EventBusController : ControllerBase
+{
+    private readonly IRabbitMQEventBus _eventBus;
+
+    public EventBusController(IRabbitMQEventBus eventBus)
+    {
+        _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
+    }
+
+    // GET api/values
+    [HttpGet]
+    public IActionResult Send()
+    {
+        _eventBus.Publish(new
+        {
+            Body = "发送消息",
+            Time = DateTimeOffset.Now
+        }, exchange: "RabbitMQ.EventBus.Simple", routingKey: "rabbitmq.eventbus.test");
+        return Ok();
+    }
+}
+~~~
+##### 2.1 发送消息并等待回复
+~~~ csharp
+[Route("api/[controller]")]
+[ApiController]
+public class EventBusController : ControllerBase
+{
+    private readonly IRabbitMQEventBus _eventBus;
+
+    public EventBusController(IRabbitMQEventBus eventBus)
+    {
+        _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
+    }
+
+    // GET api/values
+    [HttpGet]
+    public async Task<ActionResult<string>> Get()
+    {
+            Console.WriteLine($"发送消息{1}");
+            var body = new
+            {
+                requestId = Guid.NewGuid(),
+                Body = $"rabbitmq.eventbus.test=>发送消息\t{1}",
+                Time = DateTimeOffset.Now,
+            };
+            var r = await _eventBus.PublishAsync<string>(body, exchange: "RabbitMQ.EventBus.Simple", routingKey: "rabbitmq.eventbus.test");
+            Console.WriteLine($"返回了{r}");
+            await Task.Delay(500);
+            return r;
+    }
+}
+~~~
+#### 3. 订阅消息
+##### 1. 订阅消息（无回复）
+~~~ csharp
+[EventBus(Exchange = "RabbitMQ.EventBus.Simple", RoutingKey = "rabbitmq.eventbus.test")]
+[EventBus(Exchange = "RabbitMQ.EventBus.Simple", RoutingKey = "rabbitmq.eventbus.test1")]
+public class MessageBody : IEvent
+{
+    public string Body { get; set; }
+    public DateTimeOffset Time { get; set; }
+}
+public class MessageBodyHandle : IEventHandler<MessageBody>, IDisposable
+{
+    private readonly ILogger<MessageBodyHandle> _logger;
+
+    public MessageBodyHandle(ILogger<MessageBodyHandle> logger)
+    {
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+
+    public void Dispose()
+    {
+        Console.WriteLine("释放");
+    }
+
+    public Task Handle(EventHandlerArgs<MessageBody1> args)
+    {
+        _logger.Information(args.Original);
+        _logger.Information(args.Redelivered);
+        _logger.Information(args.Exchange);
+        _logger.Information(args.RoutingKey);
+
+        _logger.Information(args.Event.Body);
+        return Task.CompletedTask;
+    }
+}
+~~~
+##### 1. 订阅消息并回复
+~~~ csharp
+[EventBus(Exchange = "RabbitMQ.EventBus.Simple", RoutingKey = "rabbitmq.eventbus.test")]
+[EventBus(Exchange = "RabbitMQ.EventBus.Simple", RoutingKey = "rabbitmq.eventbus.test1")]
+public class MessageBody : IEvent
+{
+    public string Body { get; set; }
+    public DateTimeOffset Time { get; set; }
+}
+public class MessageBodyHandle : IEventResponseHandler<MessageBody, string>, IDisposable
+{
+    private Guid id;
+    private readonly ILogger<MessageBodyHandle> _logger;
+
+    public MessageBodyHandle(ILogger<MessageBodyHandle> logger)
+    {
+        id = Guid.NewGuid();
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+    public void Dispose()
+    {
+        _logger.LogInformation("MessageBodyHandle Disposable.");
+    }
+
+
+    public Task<string> HandleAsync(HandlerEventArgs<MessageBody> args)
+    {
+        return Task.FromResult("收到消息，已确认" + DateTimeOffset.Now);
+    }
+}
+~~~
+
+### 使用说明(<=5.1.1)
 
 #### 1. 注册
 ~~~ csharp
